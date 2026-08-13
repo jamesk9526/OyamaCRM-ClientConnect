@@ -1,7 +1,6 @@
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
-import bcrypt from 'bcryptjs'
 import { config } from './config.js'
 import { prisma } from './db.js'
 import { api } from './routes.js'
@@ -22,25 +21,13 @@ app.use(cors({
 }))
 app.use(express.json({ limit: '1mb' }))
 app.use('/api', api)
-app.use((_req, res) => res.status(404).json({ error: 'Route not found' }))
+app.use((_req, res): void => {
+  res.status(404).json({ error: 'Route not found' })
+})
 app.use(errorHandler)
-
-async function bootstrapAdmin(): Promise<void> {
-  if (!config.BOOTSTRAP_ADMIN_EMAIL || !config.BOOTSTRAP_ADMIN_PASSWORD) return
-  if (await prisma.staffUser.count() > 0) return
-  await prisma.staffUser.create({ data: {
-    email: config.BOOTSTRAP_ADMIN_EMAIL.toLowerCase(),
-    passwordHash: await bcrypt.hash(config.BOOTSTRAP_ADMIN_PASSWORD, 12),
-    firstName: config.BOOTSTRAP_ADMIN_FIRST_NAME,
-    lastName: config.BOOTSTRAP_ADMIN_LAST_NAME,
-    role: 'ADMIN'
-  } })
-  console.log(`Bootstrap administrator created: ${config.BOOTSTRAP_ADMIN_EMAIL}`)
-}
 
 async function start(): Promise<void> {
   await prisma.$connect()
-  await bootstrapAdmin()
   app.listen(config.PORT, config.HOST, () => console.log(`Oyama Client Connect API listening on ${config.HOST}:${config.PORT}`))
 }
 

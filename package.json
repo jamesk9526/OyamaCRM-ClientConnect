@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:server": "tsx watch server/index.ts",
+    "db:backup": "node dist-server/server/backup.js",
     "build": "next build",
     "build:server": "tsc -p tsconfig.server.json",
     "build:electron": "tsc -p tsconfig.electron.json",

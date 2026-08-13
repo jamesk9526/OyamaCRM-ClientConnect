@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
-import { api, getApiBase, getToken, setApiBase, setToken } from '../lib/api'
+import { api, createInitialAdmin, getApiBase, getSetupStatus, getToken, initializeApiBase, saveApiBase, setToken, verifyApiBase } from '../lib/api'
 import type { Appointment, ClientDetail, ClientSummary, User } from '../lib/types'
 
 type Section = 'dashboard' | 'clients' | 'appointments'
@@ -20,7 +20,7 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setLoading(true)
     try {
-      if (showSettings) setApiBase(server)
+      if (showSettings) await saveApiBase(server)
       const result = await api<{ token: string; user: User }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
       setToken(result.token); onLogin(result.user)
     } catch (err) { setError(err instanceof Error ? err.message : 'Sign in failed') } finally { setLoading(false) }
@@ -40,6 +40,49 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
       <p className="privacy-note">Authorized staff only. Client records are confidential.</p>
     </section>
   </main>
+}
+
+function FirstRunSetup({ initialUrl, onComplete }: { initialUrl: string; onComplete: (user?: User) => void }) {
+  const [server, setServer] = useState(initialUrl)
+  const [step, setStep] = useState<'server' | 'admin'>('server')
+  const [admin, setAdmin] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '', setupToken: '' })
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setError(''); setLoading(true)
+    try {
+      if (step === 'server') {
+        await verifyApiBase(server)
+        const status = await getSetupStatus(server)
+        if (status.requiresAdmin) { setStep('admin'); return }
+        await saveApiBase(server); onComplete()
+      } else {
+        if (admin.password !== admin.confirmPassword) throw new Error('Passwords do not match')
+        const result = await createInitialAdmin<{ token: string; user: User }>(server, admin)
+        await saveApiBase(server); setToken(result.token); onComplete(result.user)
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Server setup failed') }
+    finally { setLoading(false) }
+  }
+
+  return <main className="login-shell"><section className="login-card setup-card" aria-labelledby="setup-title">
+    <div className="brand-mark">O</div><p className="eyebrow">First-time setup</p>
+    <h1 id="setup-title">{step === 'server' ? 'Connect this computer' : 'Create the first administrator'}</h1>
+    <p className="muted">{step === 'server' ? 'Enter the secure web address for your organization’s Oyama API. Database credentials stay on the server and are never stored on this computer.' : 'Use the one-time setup token from the VPS environment. The token and password are sent over HTTPS and are never saved on this computer.'}</p>
+    <form onSubmit={submit} className="form-stack">
+      {step === 'server' ? <label>API server address<input autoFocus type="url" value={server} onChange={event => setServer(event.target.value)} placeholder="https://clients.example.org/api" required /></label> : <>
+        <div className="form-grid"><label>First name<input autoFocus value={admin.firstName} onChange={event => setAdmin(value => ({ ...value, firstName: event.target.value }))} required /></label><label>Last name<input value={admin.lastName} onChange={event => setAdmin(value => ({ ...value, lastName: event.target.value }))} required /></label></div>
+        <label>Email address<input type="email" autoComplete="username" value={admin.email} onChange={event => setAdmin(value => ({ ...value, email: event.target.value }))} required /></label>
+        <label>Password<input type="password" autoComplete="new-password" minLength={12} value={admin.password} onChange={event => setAdmin(value => ({ ...value, password: event.target.value }))} required /></label>
+        <label>Confirm password<input type="password" autoComplete="new-password" minLength={12} value={admin.confirmPassword} onChange={event => setAdmin(value => ({ ...value, confirmPassword: event.target.value }))} required /></label>
+        <label>One-time setup token<input type="password" value={admin.setupToken} onChange={event => setAdmin(value => ({ ...value, setupToken: event.target.value }))} minLength={32} required /></label>
+      </>}
+      {error && <div className="alert error" role="alert">{error}</div>}
+      <button className="button primary full" disabled={loading}>{loading ? (step === 'server' ? 'Testing connection…' : 'Creating administrator…') : (step === 'server' ? 'Test and continue' : 'Create administrator')}</button>
+    </form>
+    <p className="privacy-note">{step === 'server' ? <>Ask your system administrator for this address. It normally ends with <strong>/api</strong>.</> : 'Setup closes permanently after the first staff account is created.'}</p>
+  </section></main>
 }
 
 function Shell({ user, section, setSection, onLogout, children }: { user: User; section: Section; setSection: (s: Section) => void; onLogout: () => void; children: React.ReactNode }) {
@@ -118,9 +161,10 @@ function Appointments() {
 }
 
 export default function ClientConnect() {
-  const [user, setUser] = useState<User | null>(null); const [checking, setChecking] = useState(true); const [section, setSection] = useState<Section>('dashboard'); const [selectedClient, setSelectedClient] = useState<string | null>(null)
-  useEffect(() => { if (!getToken()) { setChecking(false); return } api<{ user: User }>('/auth/me').then(result => setUser(result.user)).catch(() => setToken(null)).finally(() => setChecking(false)) }, [])
+  const [user, setUser] = useState<User | null>(null); const [checking, setChecking] = useState(true); const [needsSetup, setNeedsSetup] = useState(false); const [setupUrl, setSetupUrl] = useState(''); const [section, setSection] = useState<Section>('dashboard'); const [selectedClient, setSelectedClient] = useState<string | null>(null)
+  useEffect(() => { void initializeApiBase().then(({ apiBaseUrl, requiresSetup }) => { setSetupUrl(apiBaseUrl); setNeedsSetup(requiresSetup); if (requiresSetup || !getToken()) return; return api<{ user: User }>('/auth/me').then(result => setUser(result.user)).catch(() => setToken(null)) }).finally(() => setChecking(false)) }, [])
   if (checking) return <div className="center-page"><Loading /></div>
+  if (needsSetup) return <FirstRunSetup initialUrl={setupUrl} onComplete={(createdUser) => { if (createdUser) setUser(createdUser); setNeedsSetup(false) }} />
   if (!user) return <Login onLogin={setUser} />
   const navigate = (next: Section) => { setSection(next); setSelectedClient(null) }
   return <Shell user={user} section={section} setSection={navigate} onLogout={() => { setToken(null); setUser(null) }}>{section === 'dashboard' && <Dashboard openClient={id => { setSection('clients'); setSelectedClient(id) }} />}{section === 'clients' && <Clients selectedId={selectedClient} onSelect={setSelectedClient} />}{section === 'appointments' && <Appointments />}</Shell>

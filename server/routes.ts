@@ -1,11 +1,13 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
+import { timingSafeEqual } from 'node:crypto'
 import { AppointmentStatus, ClientStatus, StaffRole } from '@prisma/client'
 import { prisma } from './db.js'
 import { createToken, requireAuth, requireRole, type AuthRequest } from './auth.js'
 import { audit } from './audit.js'
 import { HttpError, validateBody } from './http.js'
-import { appointmentInputSchema, clientInputSchema, loginSchema, noteInputSchema, pregnancyInputSchema, staffInputSchema, visitInputSchema } from '../shared/contracts.js'
+import { appointmentInputSchema, clientInputSchema, initialAdminSchema, loginSchema, noteInputSchema, pregnancyInputSchema, staffInputSchema, visitInputSchema } from '../shared/contracts.js'
+import { config } from './config.js'
 
 export const api = Router()
 const asyncRoute = (handler: (req: AuthRequest, res: import('express').Response) => Promise<unknown>) =>
@@ -35,6 +37,39 @@ api.post('/auth/login', validateBody(loginSchema), asyncRoute(async (req, res) =
   req.user = publicUser
   await audit(req, 'LOGIN', 'StaffUser', user.id)
   res.json({ token: createToken(publicUser), user: publicUser })
+}))
+
+api.get('/setup/status', asyncRoute(async (_req, res) => {
+  res.json({ requiresAdmin: await prisma.staffUser.count() === 0 })
+}))
+
+api.post('/setup/admin', validateBody(initialAdminSchema), asyncRoute(async (req, res) => {
+  const suppliedToken = Buffer.from(req.body.setupToken)
+  const expectedToken = Buffer.from(config.SETUP_TOKEN)
+  if (suppliedToken.length !== expectedToken.length || !timingSafeEqual(suppliedToken, expectedToken)) {
+    throw new HttpError(403, 'The setup token is incorrect')
+  }
+
+  const user = await prisma.$transaction(async (transaction) => {
+    const [{ acquired }] = await transaction.$queryRaw<Array<{ acquired: number }>>`SELECT GET_LOCK('oyama_initial_admin', 10) AS acquired`
+    if (Number(acquired) !== 1) throw new HttpError(503, 'Initial administrator setup is busy; try again')
+    try {
+      if (await transaction.staffUser.count() !== 0) throw new HttpError(409, 'Initial setup is already complete')
+      return transaction.staffUser.create({ data: {
+        email: req.body.email,
+        passwordHash: await bcrypt.hash(req.body.password, 12),
+        firstName: req.body.firstName,
+        lastName: req.body.lastName,
+        role: 'ADMIN'
+      }, select: { id: true, email: true, firstName: true, lastName: true, role: true } })
+    } finally {
+      await transaction.$queryRaw`SELECT RELEASE_LOCK('oyama_initial_admin')`
+    }
+  })
+
+  req.user = user
+  await audit(req, 'INITIAL_ADMIN_CREATE', 'StaffUser', user.id)
+  res.status(201).json({ token: createToken(user), user })
 }))
 
 api.use(requireAuth)

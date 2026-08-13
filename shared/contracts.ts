@@ -83,4 +83,12 @@ export const staffInputSchema = z.object({
   role: z.enum(['ADMIN', 'DIRECTOR', 'NURSE', 'ADVOCATE', 'VIEWER'])
 })
 
+export const initialAdminSchema = z.object({
+  setupToken: z.string().min(32).max(500),
+  email: z.string().trim().email().transform((value) => value.toLowerCase()),
+  password: z.string().min(12).max(200),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100)
+})
+
 export type ClientInput = z.infer<typeof clientInputSchema>
