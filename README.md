@@ -4,7 +4,7 @@ Oyama Client Connect is a client-only pregnancy-care system. It contains no dono
 
 The project has three production parts:
 
-- A TypeScript/Express API backed by PostgreSQL and Prisma.
+- A TypeScript/Express API backed by MySQL and Prisma.
 - A TypeScript/Next.js interface exported as static assets.
 - A secure Electron shell that packages the Next.js interface for Windows.
 
@@ -14,7 +14,18 @@ The data model supports staff roles, client intake and safe-contact preferences,
 
 ## Local development
 
-Requirements: Node.js 20+, pnpm 10+, and PostgreSQL.
+Requirements: Node.js 20+, pnpm 10+, and MySQL 8+.
+
+Create the production database and service account before running migrations. Use a dedicated password and grant the account access only to this application database:
+
+```sql
+CREATE DATABASE oyama_client_connect CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'oyama'@'127.0.0.1' IDENTIFIED BY 'replace-with-a-strong-password';
+GRANT ALL PRIVILEGES ON oyama_client_connect.* TO 'oyama'@'127.0.0.1';
+FLUSH PRIVILEGES;
+```
+
+Then use `DATABASE_URL="mysql://oyama:URL_ENCODED_PASSWORD@127.0.0.1:3306/oyama_client_connect"`. URL-encode special characters in the password.
 
 ```bash
 cp .env.example .env
@@ -30,7 +41,7 @@ For the first login, set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` 
 
 ## Production server
 
-Copy `.env.production.example` to `.env.production`, restrict it to the service account, and replace every placeholder. PostgreSQL should not be exposed publicly. The API binds to `127.0.0.1:8556` by default; place it behind an HTTPS reverse proxy and route `/api` to port 8556.
+Copy `.env.production.example` to `.env.production`, restrict it to the service account, and replace every placeholder. MySQL should use the `utf8mb4_0900_ai_ci` collation and must not be exposed publicly. The API binds to `127.0.0.1:8556` by default; place it behind an HTTPS reverse proxy and route `/api` to port 8556.
 
 The requested update sequence is supported directly:
 
@@ -63,7 +74,7 @@ pnpm prisma generate
 pnpm build:desktop
 ```
 
-The NSIS installer is written to `release/`. The installer contains no database and no database credentials. It talks only to the configured HTTPS API. Sessions are kept in memory-backed session storage and are cleared when the Electron application closes.
+The one-click NSIS installer is written to `release/`. It installs for the current Windows user, creates Desktop and Start Menu shortcuts, uses the Oyama Client Connect icon, and can launch the application when installation finishes. The installer contains no database and no database credentials. It talks only to the configured HTTPS API. Sessions are kept in memory-backed session storage and are cleared when the Electron application closes.
 
 ## Verification
 

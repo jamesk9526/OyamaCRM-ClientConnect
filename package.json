@@ -1,6 +1,8 @@
 {
   "name": "oyama-client-connect",
   "version": "1.0.0",
+  "description": "Secure client care management for pregnancy care organizations",
+  "author": "Oyama Client Connect",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.15.0",
@@ -11,7 +13,7 @@
     "build": "next build",
     "build:server": "tsc -p tsconfig.server.json",
     "build:electron": "tsc -p tsconfig.electron.json",
-    "build:desktop": "pnpm build && pnpm build:server && pnpm build:electron && electron-builder",
+    "build:desktop": "pnpm build && pnpm build:server && pnpm build:electron && electron-builder --publish never",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b --pretty false && tsc -p tsconfig.server.json --noEmit --pretty false",
     "test": "vitest run",
@@ -43,7 +45,8 @@
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
     "electron": "^37.4.0",
-    "electron-builder": "^26.0.12",
+    "electron-builder": "26.0.12",
+    "electron-builder-squirrel-windows": "26.0.12",
     "eslint": "^9.34.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "prisma": "^6.15.0",
@@ -55,9 +58,38 @@
   "build": {
     "appId": "org.oyama.clientconnect",
     "productName": "Oyama Client Connect",
-    "files": ["out/**/*", "electron/generated/**/*", "electron/package.json", "package.json"],
+    "files": [
+      "out/**/*",
+      "electron/generated/**/*",
+      "electron/package.json",
+      "build/icon.ico",
+      "package.json",
+      "!node_modules/**/*",
+      "!server/**/*",
+      "!shared/**/*",
+      "!prisma/**/*",
+      "!dist-server/**/*"
+    ],
+    "npmRebuild": false,
+    "extraMetadata": {
+      "main": "electron/generated/main.js",
+      "dependencies": {}
+    },
     "directories": { "output": "release" },
-    "win": { "target": "nsis" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "icon": "build/icon.ico",
+    "win": { "target": "nsis", "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "pnpm": {
+    "overrides": {
+      "electron-builder-squirrel-windows": "26.0.12"
+    }
   }
 }

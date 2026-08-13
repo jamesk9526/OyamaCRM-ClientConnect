@@ -13,6 +13,7 @@ function createWindow() {
         minHeight: 640,
         show: false,
         backgroundColor: '#f5f7f6',
+        icon: node_path_1.default.join(__dirname, '../../build/icon.ico'),
         autoHideMenuBar: true,
         webPreferences: {
             preload: node_path_1.default.join(__dirname, 'preload.js'),

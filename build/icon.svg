@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title>Oyama Client Connect</title>
+  <rect width="256" height="256" rx="54" fill="#153d39"/>
+  <circle cx="128" cy="128" r="91" fill="#245b55"/>
+  <path fill="#e7f1ef" d="M129 196c-7 0-55-32-69-60-14-28-2-61 27-69 17-5 33 2 42 15 9-13 25-20 42-15 29 8 41 41 27 69-14 28-62 60-69 60Z"/>
+  <path fill="#245b55" d="M128 95c-16 0-29 13-29 29 0 19 17 35 29 43 12-8 29-24 29-43 0-16-13-29-29-29Zm0 15a14 14 0 1 1 0 28 14 14 0 0 1 0-28Z"/>
+  <path d="M128 110v28M114 124h28" fill="none" stroke="#e7f1ef" stroke-width="8" stroke-linecap="round"/>
+</svg>

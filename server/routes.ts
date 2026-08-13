@@ -61,9 +61,9 @@ api.get('/clients', asyncRoute(async (req, res) => {
   const where = {
     ...(Object.values(ClientStatus).includes(status) ? { status } : { status: { not: ClientStatus.ARCHIVED } }),
     ...(q ? { OR: [
-      { firstName: { contains: q, mode: 'insensitive' as const } },
-      { lastName: { contains: q, mode: 'insensitive' as const } },
-      { preferredName: { contains: q, mode: 'insensitive' as const } },
+      { firstName: { contains: q } },
+      { lastName: { contains: q } },
+      { preferredName: { contains: q } },
       { phone: { contains: q } },
       ...(Number.isInteger(Number(q)) ? [{ clientNumber: Number(q) }] : [])
     ] } : {})

@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -48,16 +48,16 @@ enum ContactMethod {
 }
 
 model StaffUser {
-  id           String    @id @default(cuid())
-  email        String    @unique
+  id           String        @id @default(cuid())
+  email        String        @unique
   passwordHash String
   firstName    String
   lastName     String
-  role         StaffRole @default(ADVOCATE)
-  active       Boolean   @default(true)
+  role         StaffRole     @default(ADVOCATE)
+  active       Boolean       @default(true)
   lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
   notes        CaseNote[]
   visits       Visit[]
   appointments Appointment[]
@@ -65,40 +65,40 @@ model StaffUser {
 }
 
 model Client {
-  id                     String        @id @default(cuid())
-  clientNumber           Int           @unique @default(autoincrement())
-  firstName              String
-  middleName             String?
-  lastName               String
-  preferredName          String?
-  dateOfBirth            DateTime?     @db.Date
-  phone                   String?
-  email                   String?
-  addressLine1            String?
-  addressLine2            String?
-  city                    String?
-  state                   String?
-  postalCode              String?
-  preferredContactMethod ContactMethod @default(PHONE)
-  okayToLeaveVoicemail    Boolean       @default(false)
-  okayToText              Boolean       @default(false)
-  contactInstructions     String?
-  status                  ClientStatus  @default(ACTIVE)
-  intakeDate              DateTime      @default(now()) @db.Date
-  referralSource          String?
-  language                String?
-  maritalStatus           String?
-  ethnicity               String?
-  employmentStatus        String?
-  housingStatus           String?
-  emergencyContactName    String?
-  emergencyContactPhone   String?
+  id                       String          @id @default(cuid())
+  clientNumber             Int             @unique @default(autoincrement())
+  firstName                String
+  middleName               String?
+  lastName                 String
+  preferredName            String?
+  dateOfBirth              DateTime?       @db.Date
+  phone                    String?
+  email                    String?
+  addressLine1             String?
+  addressLine2             String?
+  city                     String?
+  state                    String?
+  postalCode               String?
+  preferredContactMethod   ContactMethod   @default(PHONE)
+  okayToLeaveVoicemail     Boolean         @default(false)
+  okayToText               Boolean         @default(false)
+  contactInstructions      String?         @db.Text
+  status                   ClientStatus    @default(ACTIVE)
+  intakeDate               DateTime        @default(now()) @db.Date
+  referralSource           String?
+  language                 String?
+  maritalStatus            String?
+  ethnicity                String?
+  employmentStatus         String?
+  housingStatus            String?
+  emergencyContactName     String?
+  emergencyContactPhone    String?
   emergencyContactRelation String?
-  createdAt               DateTime      @default(now())
-  updatedAt               DateTime      @updatedAt
-  archivedAt              DateTime?
-  pregnancies             Pregnancy[]
-  appointments            Appointment[]
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+  archivedAt               DateTime?
+  pregnancies              Pregnancy[]
+  appointments             Appointment[]
   visits                   Visit[]
   notes                    CaseNote[]
   serviceRecords           ServiceRecord[]
@@ -109,21 +109,21 @@ model Client {
 }
 
 model Pregnancy {
-  id                 String            @id @default(cuid())
-  clientId           String
-  client             Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  estimatedDueDate   DateTime?         @db.Date
-  lastMenstrualPeriod DateTime?        @db.Date
-  pregnancyTestDate  DateTime?         @db.Date
-  pregnancyTestResult String?
-  gravida            Int?
-  para               Int?
-  outcome            PregnancyOutcome? @default(PREGNANT)
-  outcomeDate        DateTime?         @db.Date
+  id                   String            @id @default(cuid())
+  clientId             String
+  client               Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  estimatedDueDate     DateTime?         @db.Date
+  lastMenstrualPeriod  DateTime?         @db.Date
+  pregnancyTestDate    DateTime?         @db.Date
+  pregnancyTestResult  String?
+  gravida              Int?
+  para                 Int?
+  outcome              PregnancyOutcome? @default(PREGNANT)
+  outcomeDate          DateTime?         @db.Date
   prenatalCareProvider String?
-  notes              String?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  notes                String?           @db.Text
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
 
   @@index([clientId])
   @@index([estimatedDueDate])
@@ -140,7 +140,7 @@ model Appointment {
   type        String
   status      AppointmentStatus @default(SCHEDULED)
   location    String?
-  privateNote String?
+  privateNote String?           @db.Text
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
@@ -149,18 +149,18 @@ model Appointment {
 }
 
 model Visit {
-  id          String          @id @default(cuid())
-  clientId    String
-  client      Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  staffId     String
-  staff       StaffUser       @relation(fields: [staffId], references: [id])
-  occurredAt  DateTime        @default(now())
-  visitType   String
-  summary     String?
-  followUpAt  DateTime?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  services    ServiceRecord[]
+  id         String          @id @default(cuid())
+  clientId   String
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staffId    String
+  staff      StaffUser       @relation(fields: [staffId], references: [id])
+  occurredAt DateTime        @default(now())
+  visitType  String
+  summary    String?         @db.Text
+  followUpAt DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  services   ServiceRecord[]
 
   @@index([clientId, occurredAt])
 }
@@ -168,7 +168,7 @@ model Visit {
 model ServiceType {
   id          String          @id @default(cuid())
   name        String          @unique
-  description String?
+  description String?         @db.Text
   category    String?
   active      Boolean         @default(true)
   createdAt   DateTime        @default(now())
@@ -186,7 +186,7 @@ model ServiceRecord {
   serviceType   ServiceType @relation(fields: [serviceTypeId], references: [id])
   providedAt    DateTime    @default(now())
   quantity      Int         @default(1)
-  note          String?
+  note          String?     @db.Text
   createdAt     DateTime    @default(now())
 
   @@index([clientId, providedAt])
@@ -198,7 +198,7 @@ model CaseNote {
   client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
   authorId  String
   author    StaffUser @relation(fields: [authorId], references: [id])
-  body      String
+  body      String    @db.Text
   private   Boolean   @default(true)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
