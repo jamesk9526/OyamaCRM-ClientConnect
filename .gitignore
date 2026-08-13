@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-server/
+dist-electron/
+release/
+.env
+.env.production
+*.log
+.DS_Store
+coverage/
+next
+/out/_next
+/.next

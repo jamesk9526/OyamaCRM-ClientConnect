@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StaffRole {
+  ADMIN
+  DIRECTOR
+  NURSE
+  ADVOCATE
+  VIEWER
+}
+
+enum ClientStatus {
+  ACTIVE
+  INACTIVE
+  GRADUATED
+  ARCHIVED
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PregnancyOutcome {
+  PREGNANT
+  PARENTING
+  ADOPTION
+  MISCARRIAGE
+  STILLBIRTH
+  ABORTION
+  UNKNOWN
+}
+
+enum ContactMethod {
+  PHONE
+  TEXT
+  EMAIL
+  NONE
+}
+
+model StaffUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         StaffRole @default(ADVOCATE)
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  notes        CaseNote[]
+  visits       Visit[]
+  appointments Appointment[]
+  auditEvents  AuditEvent[]
+}
+
+model Client {
+  id                     String        @id @default(cuid())
+  clientNumber           Int           @unique @default(autoincrement())
+  firstName              String
+  middleName             String?
+  lastName               String
+  preferredName          String?
+  dateOfBirth            DateTime?     @db.Date
+  phone                   String?
+  email                   String?
+  addressLine1            String?
+  addressLine2            String?
+  city                    String?
+  state                   String?
+  postalCode              String?
+  preferredContactMethod ContactMethod @default(PHONE)
+  okayToLeaveVoicemail    Boolean       @default(false)
+  okayToText              Boolean       @default(false)
+  contactInstructions     String?
+  status                  ClientStatus  @default(ACTIVE)
+  intakeDate              DateTime      @default(now()) @db.Date
+  referralSource          String?
+  language                String?
+  maritalStatus           String?
+  ethnicity               String?
+  employmentStatus        String?
+  housingStatus           String?
+  emergencyContactName    String?
+  emergencyContactPhone   String?
+  emergencyContactRelation String?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  archivedAt              DateTime?
+  pregnancies             Pregnancy[]
+  appointments            Appointment[]
+  visits                   Visit[]
+  notes                    CaseNote[]
+  serviceRecords           ServiceRecord[]
+
+  @@index([lastName, firstName])
+  @@index([phone])
+  @@index([status])
+}
+
+model Pregnancy {
+  id                 String            @id @default(cuid())
+  clientId           String
+  client             Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  estimatedDueDate   DateTime?         @db.Date
+  lastMenstrualPeriod DateTime?        @db.Date
+  pregnancyTestDate  DateTime?         @db.Date
+  pregnancyTestResult String?
+  gravida            Int?
+  para               Int?
+  outcome            PregnancyOutcome? @default(PREGNANT)
+  outcomeDate        DateTime?         @db.Date
+  prenatalCareProvider String?
+  notes              String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([clientId])
+  @@index([estimatedDueDate])
+}
+
+model Appointment {
+  id          String            @id @default(cuid())
+  clientId    String
+  client      Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staffId     String?
+  staff       StaffUser?        @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  startsAt    DateTime
+  endsAt      DateTime
+  type        String
+  status      AppointmentStatus @default(SCHEDULED)
+  location    String?
+  privateNote String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([startsAt, status])
+  @@index([clientId])
+}
+
+model Visit {
+  id          String          @id @default(cuid())
+  clientId    String
+  client      Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staffId     String
+  staff       StaffUser       @relation(fields: [staffId], references: [id])
+  occurredAt  DateTime        @default(now())
+  visitType   String
+  summary     String?
+  followUpAt  DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  services    ServiceRecord[]
+
+  @@index([clientId, occurredAt])
+}
+
+model ServiceType {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  description String?
+  category    String?
+  active      Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  records     ServiceRecord[]
+}
+
+model ServiceRecord {
+  id            String      @id @default(cuid())
+  clientId      String
+  client        Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  visitId       String?
+  visit         Visit?      @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  serviceTypeId String
+  serviceType   ServiceType @relation(fields: [serviceTypeId], references: [id])
+  providedAt    DateTime    @default(now())
+  quantity      Int         @default(1)
+  note          String?
+  createdAt     DateTime    @default(now())
+
+  @@index([clientId, providedAt])
+}
+
+model CaseNote {
+  id        String    @id @default(cuid())
+  clientId  String
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    StaffUser @relation(fields: [authorId], references: [id])
+  body      String
+  private   Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([clientId, createdAt])
+}
+
+model AuditEvent {
+  id         String     @id @default(cuid())
+  actorId    String?
+  actor      StaffUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  ipAddress  String?
+  metadata   Json?
+  createdAt  DateTime   @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
